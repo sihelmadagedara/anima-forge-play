@@ -168,13 +168,15 @@ export function BattleScene() {
       <gridHelper args={[80, 40, "#2e2620", "#241e18"]} position={[0, 0.01, 0]} />
 
       {/* Scattered rocks */}
-      {[
-        [-12, 0.5, -6, 1.2],
-        [11, 0.4, 5, 0.9],
-        [5, 0.6, -11, 1.4],
-        [-7, 0.3, 9, 0.7],
-        [14, 0.5, -8, 1.1],
-      ].map(([x, y, z, s], i) => (
+      {(
+        [
+          [-12, 0.5, -6, 1.2],
+          [11, 0.4, 5, 0.9],
+          [5, 0.6, -11, 1.4],
+          [-7, 0.3, 9, 0.7],
+          [14, 0.5, -8, 1.1],
+        ] as [number, number, number, number][]
+      ).map(([x, y, z, s], i) => (
         <mesh key={i} position={[x, y, z]} castShadow>
           <dodecahedronGeometry args={[s, 0]} />
           <meshStandardMaterial color="#3a332c" roughness={1} />
