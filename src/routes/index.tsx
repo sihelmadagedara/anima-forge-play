@@ -107,9 +107,13 @@ function Index() {
             </ul>
           </div>
 
-          <p className="text-[11px] text-white/40">
-            Drag to orbit • Scroll to zoom
-          </p>
+          <div className="rounded-lg border border-white/10 bg-black/55 px-4 py-2 text-[11px] text-amber-50/70 backdrop-blur-sm">
+            <span className="font-bold text-amber-200/80">W/S</span> fly
+            forward/back • <span className="font-bold text-amber-200/80">A/D</span>{" "}
+            turn • <span className="font-bold text-amber-200/80">Space/Shift</span>{" "}
+            up/down • <span className="font-bold text-amber-200/80">F</span> breathe
+            fire
+          </div>
         </div>
       </div>
 
