@@ -1,18 +1,22 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls, Stars } from "@react-three/drei";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import { DragonModel, type DragonAnim } from "./DragonModel";
 import { EnemyModel, type EnemyAnim } from "./EnemyModel";
 import { battleStore, useBattleStore } from "@/lib/battle-store";
 
-// ---- Ported from DragonController.cs ----
+// ---- Dragon stats (ported from DragonController.cs) ----
 const DRAGON = {
-  moveSpeed: 5,
-  attackRange: 3,
+  moveSpeed: 7,
+  flySpeed: 6,
+  turnSpeed: 2.4,
+  attackRange: 6,
   attackDamage: 20,
   timeBetweenAttacks: 1.5,
   maxHP: 200,
+  maxAltitude: 14,
 };
 // Enemy (Stone Golem) stats
 const ENEMY = {
@@ -20,11 +24,14 @@ const ENEMY = {
   attackRange: 2.6,
   attackDamage: 12,
   timeBetweenAttacks: 2,
+  rockDamage: 8,
+  rockCooldown: 3,
   maxHP: 150,
 };
 
 const DRAGON_START = new THREE.Vector3(-8, 0, 0);
 const ENEMY_START = new THREE.Vector3(8, 0, 0);
+const ARENA_RADIUS = 30;
 
 export function BattleScene() {
   const { battleId } = useBattleStore();
@@ -32,20 +39,55 @@ export function BattleScene() {
   const dragonGroup = useRef<THREE.Group>(null);
   const enemyGroup = useRef<THREE.Group>(null);
   const hitLight = useRef<THREE.PointLight>(null);
+  const rockMesh = useRef<THREE.Mesh>(null);
+  const controls = useRef<OrbitControlsImpl>(null);
 
-  const dragonAnim = useRef<DragonAnim>({ fireUntil: 0, dead: false });
+  const dragonAnim = useRef<DragonAnim>({
+    fireUntil: 0,
+    dead: false,
+    bank: 0,
+    pitch: 0,
+    flapSpeed: 6,
+  });
   const enemyAnim = useRef<EnemyAnim>({ attackUntil: 0, dead: false });
+
+  const keys = useRef<Record<string, boolean>>({});
+  const prevDragonPos = useRef(DRAGON_START.clone());
+  const camReset = useRef(false);
 
   const sim = useRef({
     dragonHP: DRAGON.maxHP,
     enemyHP: ENEMY.maxHP,
     nextDragonAttack: 0,
     nextEnemyAttack: 0,
+    nextRockThrow: 0,
     over: false,
     hitLightUntil: 0,
+    rockActive: false,
+    rockPos: new THREE.Vector3(),
+    rockVel: new THREE.Vector3(),
   });
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  const tmpVec = useMemo(() => new THREE.Vector3(), []);
+  const tmpDir = useMemo(() => new THREE.Vector3(), []);
+
+  // Keyboard controls
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
+      keys.current[e.code] = true;
+    };
+    const up = (e: KeyboardEvent) => {
+      keys.current[e.code] = false;
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, []);
 
   // Reset the battle when the user hits "Restart"
   useEffect(() => {
@@ -54,11 +96,16 @@ export function BattleScene() {
       enemyHP: ENEMY.maxHP,
       nextDragonAttack: 0,
       nextEnemyAttack: 0,
+      nextRockThrow: 0,
       over: false,
       hitLightUntil: 0,
+      rockActive: false,
+      rockPos: new THREE.Vector3(),
+      rockVel: new THREE.Vector3(),
     };
-    dragonAnim.current = { fireUntil: 0, dead: false };
+    dragonAnim.current = { fireUntil: 0, dead: false, bank: 0, pitch: 0, flapSpeed: 6 };
     enemyAnim.current = { attackUntil: 0, dead: false };
+    keys.current = {};
     if (dragonGroup.current) {
       dragonGroup.current.position.copy(DRAGON_START);
       dragonGroup.current.rotation.set(0, Math.PI / 2, 0);
@@ -67,9 +114,11 @@ export function BattleScene() {
       enemyGroup.current.position.copy(ENEMY_START);
       enemyGroup.current.rotation.set(0, -Math.PI / 2, 0);
     }
+    prevDragonPos.current.copy(DRAGON_START);
+    camReset.current = true;
   }, [battleId]);
 
-  useFrame(({ clock }, rawDelta) => {
+  useFrame(({ clock, camera }, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
     const t = clock.elapsedTime;
     const s = sim.current;
@@ -77,56 +126,163 @@ export function BattleScene() {
     const enemy = enemyGroup.current;
     if (!dragon || !enemy) return;
 
+    // Camera follow: keep orbit offset while tracking the dragon
+    if (camReset.current) {
+      camera.position.set(0, 9, 21);
+      controls.current?.target.set(0, 1.5, 0);
+      camReset.current = false;
+    }
+    tmpVec.copy(dragon.position).sub(prevDragonPos.current);
+    camera.position.add(tmpVec);
+    prevDragonPos.current.copy(dragon.position);
+    if (controls.current) {
+      controls.current.target.set(
+        dragon.position.x,
+        dragon.position.y + 1.5,
+        dragon.position.z,
+      );
+      controls.current.update();
+    }
+
     // Hit flash light decay
     if (hitLight.current) {
       hitLight.current.intensity = t < s.hitLightUntil ? 25 : 0;
     }
 
-    if (s.over) return;
+    // ---------- Player-controlled dragon ----------
+    if (!s.over && s.dragonHP > 0) {
+      const k = keys.current;
+      const turn = (k["KeyA"] ? 1 : 0) - (k["KeyD"] ? 1 : 0);
+      const forward =
+        (k["KeyW"] ? 1 : 0) - (k["KeyS"] ? 0.5 : 0);
+      const climb =
+        (k["Space"] ? 1 : 0) - (k["ShiftLeft"] || k["ShiftRight"] ? 1 : 0);
 
-    const distance = dragon.position.distanceTo(enemy.position);
+      dragon.rotation.y += turn * DRAGON.turnSpeed * delta;
+      if (forward !== 0) {
+        dragon.translateZ(forward * DRAGON.moveSpeed * delta);
+      }
+      dragon.position.y = THREE.MathUtils.clamp(
+        dragon.position.y + climb * DRAGON.flySpeed * delta,
+        0,
+        DRAGON.maxAltitude,
+      );
 
-    // ---------- Dragon AI (ported Update loop) ----------
-    if (s.dragonHP > 0 && s.enemyHP > 0) {
-      if (distance > DRAGON.attackRange) {
-        // MoveTowardsEnemy(): slerp rotation toward target, move forward
-        dummy.position.copy(dragon.position);
-        dummy.lookAt(enemy.position.x, dragon.position.y, enemy.position.z);
-        dragon.quaternion.slerp(dummy.quaternion, 1 - Math.exp(-5 * delta));
-        dragon.translateZ(DRAGON.moveSpeed * delta);
-      } else if (t >= s.nextDragonAttack) {
-        // AttackEnemy()
-        s.enemyHP = Math.max(0, s.enemyHP - DRAGON.attackDamage);
+      // Keep the dragon inside the arena
+      const r = Math.hypot(dragon.position.x, dragon.position.z);
+      if (r > ARENA_RADIUS) {
+        const scale = ARENA_RADIUS / r;
+        dragon.position.x *= scale;
+        dragon.position.z *= scale;
+      }
+
+      // Animation params
+      dragonAnim.current.bank = -turn * 0.5;
+      dragonAnim.current.pitch = -climb * 0.35 - (forward > 0 ? 0.08 : 0);
+      dragonAnim.current.flapSpeed =
+        6 + Math.abs(forward) * 5 + Math.abs(climb) * 8;
+
+      // Fire breath attack (F key)
+      if (k["KeyF"] && t >= s.nextDragonAttack && s.enemyHP > 0) {
         s.nextDragonAttack = t + DRAGON.timeBetweenAttacks;
         dragonAnim.current.fireUntil = t + 0.6;
-        s.hitLightUntil = t + 0.25;
-        if (hitLight.current) hitLight.current.position.copy(enemy.position).y = 2;
-        battleStore.addLog(
-          `Dragon breathes fire! Dealt ${DRAGON.attackDamage} damage.`,
-        );
-        battleStore.patch({ enemyHP: s.enemyHP });
-        if (s.enemyHP <= 0) {
-          enemyAnim.current.dead = true;
-          s.over = true;
-          battleStore.addLog("The Stone Golem crumbles to rubble!");
-          battleStore.patch({ winner: "dragon" });
+
+        const dist = dragon.position.distanceTo(enemy.position);
+        dragon.getWorldDirection(tmpDir);
+        tmpVec.copy(enemy.position).sub(dragon.position).normalize();
+        if (dist < DRAGON.attackRange && tmpDir.dot(tmpVec) > 0.35) {
+          s.enemyHP = Math.max(0, s.enemyHP - DRAGON.attackDamage);
+          s.hitLightUntil = t + 0.25;
+          if (hitLight.current) {
+            hitLight.current.position.copy(enemy.position).setY(2);
+          }
+          battleStore.addLog(
+            `Dragon breathes fire! Dealt ${DRAGON.attackDamage} damage.`,
+          );
+          battleStore.patch({ enemyHP: s.enemyHP });
+          if (s.enemyHP <= 0) {
+            enemyAnim.current.dead = true;
+            s.over = true;
+            battleStore.addLog("The Stone Golem crumbles to rubble!");
+            battleStore.patch({ winner: "dragon" });
+          }
+        } else {
+          battleStore.addLog("Fire breath misses — get closer and aim!");
         }
       }
     }
 
+    // Dead dragon falls to the ground
+    if (dragonAnim.current.dead && dragon.position.y > 0) {
+      dragon.position.y = Math.max(0, dragon.position.y - 4 * delta);
+    }
+
     // ---------- Enemy AI ----------
-    if (s.enemyHP > 0 && s.dragonHP > 0) {
-      if (distance > ENEMY.attackRange) {
-        dummy.position.copy(enemy.position);
-        dummy.lookAt(dragon.position.x, enemy.position.y, dragon.position.z);
-        enemy.quaternion.slerp(dummy.quaternion, 1 - Math.exp(-4 * delta));
-        enemy.translateZ(ENEMY.moveSpeed * delta);
-      } else if (t >= s.nextEnemyAttack) {
-        s.dragonHP = Math.max(0, s.dragonHP - ENEMY.attackDamage);
-        s.nextEnemyAttack = t + ENEMY.timeBetweenAttacks;
-        enemyAnim.current.attackUntil = t + 0.5;
+    if (!s.over && s.enemyHP > 0 && s.dragonHP > 0) {
+      const dist = dragon.position.distanceTo(enemy.position);
+      const airborne = dragon.position.y > 3;
+
+      // Always shuffle toward the dragon's ground position
+      dummy.position.copy(enemy.position);
+      dummy.lookAt(dragon.position.x, enemy.position.y, dragon.position.z);
+      enemy.quaternion.slerp(dummy.quaternion, 1 - Math.exp(-4 * delta));
+
+      const groundDist = Math.hypot(
+        dragon.position.x - enemy.position.x,
+        dragon.position.z - enemy.position.z,
+      );
+
+      if (!airborne) {
+        if (dist > ENEMY.attackRange) {
+          enemy.translateZ(ENEMY.moveSpeed * delta);
+        } else if (t >= s.nextEnemyAttack) {
+          s.dragonHP = Math.max(0, s.dragonHP - ENEMY.attackDamage);
+          s.nextEnemyAttack = t + ENEMY.timeBetweenAttacks;
+          enemyAnim.current.attackUntil = t + 0.5;
+          battleStore.addLog(
+            `Golem smashes! Dragon took ${ENEMY.attackDamage} damage! (HP: ${s.dragonHP})`,
+          );
+          battleStore.patch({ dragonHP: s.dragonHP });
+          if (s.dragonHP <= 0) {
+            dragonAnim.current.dead = true;
+            s.over = true;
+            battleStore.addLog("Dragon has been defeated!");
+            battleStore.patch({ winner: "enemy" });
+          }
+        }
+      } else {
+        // Dragon is flying — golem moves underneath and hurls boulders
+        if (groundDist > 2) enemy.translateZ(ENEMY.moveSpeed * delta);
+        if (t >= s.nextRockThrow && !s.rockActive) {
+          s.nextRockThrow = t + ENEMY.rockCooldown;
+          s.rockActive = true;
+          s.rockPos.copy(enemy.position).setY(enemy.position.y + 2.5);
+          s.rockVel
+            .copy(dragon.position)
+            .setY(dragon.position.y + 1)
+            .sub(s.rockPos)
+            .normalize()
+            .multiplyScalar(14);
+          battleStore.addLog("Golem hurls a boulder at the dragon!");
+        }
+      }
+    }
+
+    // ---------- Boulder projectile ----------
+    if (s.rockActive) {
+      s.rockPos.addScaledVector(s.rockVel, delta);
+      if (rockMesh.current) {
+        rockMesh.current.visible = true;
+        rockMesh.current.position.copy(s.rockPos);
+        rockMesh.current.rotation.x += delta * 8;
+        rockMesh.current.rotation.y += delta * 6;
+      }
+      tmpVec.copy(dragon.position).setY(dragon.position.y + 1);
+      if (s.rockPos.distanceTo(tmpVec) < 1.4 && s.dragonHP > 0) {
+        s.rockActive = false;
+        s.dragonHP = Math.max(0, s.dragonHP - ENEMY.rockDamage);
         battleStore.addLog(
-          `Golem smashes! Dragon took ${ENEMY.attackDamage} damage! (HP: ${s.dragonHP})`,
+          `Boulder hits! Dragon took ${ENEMY.rockDamage} damage! (HP: ${s.dragonHP})`,
         );
         battleStore.patch({ dragonHP: s.dragonHP });
         if (s.dragonHP <= 0) {
@@ -135,14 +291,17 @@ export function BattleScene() {
           battleStore.addLog("Dragon has been defeated!");
           battleStore.patch({ winner: "enemy" });
         }
+      } else if (s.rockPos.y < 0 || s.rockPos.length() > 60) {
+        s.rockActive = false;
       }
+      if (!s.rockActive && rockMesh.current) rockMesh.current.visible = false;
     }
   });
 
   return (
     <>
       <color attach="background" args={["#0b0e1a"]} />
-      <fog attach="fog" args={["#0b0e1a", 25, 60]} />
+      <fog attach="fog" args={["#0b0e1a", 30, 75]} />
 
       <ambientLight intensity={0.7} />
       <hemisphereLight args={["#3d4a7a", "#1c1712", 0.6]} />
@@ -192,12 +351,19 @@ export function BattleScene() {
         <EnemyModel anim={enemyAnim} />
       </group>
 
+      {/* Golem boulder */}
+      <mesh ref={rockMesh} visible={false} castShadow>
+        <dodecahedronGeometry args={[0.4, 0]} />
+        <meshStandardMaterial color="#57534e" roughness={1} />
+      </mesh>
+
       <OrbitControls
+        ref={controls}
         target={[0, 1.5, 0]}
         enablePan={false}
-        minDistance={8}
+        minDistance={6}
         maxDistance={30}
-        maxPolarAngle={Math.PI / 2.1}
+        maxPolarAngle={Math.PI / 2.05}
       />
     </>
   );
