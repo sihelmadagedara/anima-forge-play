@@ -144,7 +144,8 @@ export function BattleScene() {
       <color attach="background" args={["#0b0e1a"]} />
       <fog attach="fog" args={["#0b0e1a", 25, 60]} />
 
-      <ambientLight intensity={0.35} />
+      <ambientLight intensity={0.7} />
+      <hemisphereLight args={["#3d4a7a", "#1c1712", 0.6]} />
       <directionalLight
         position={[10, 14, 8]}
         intensity={1.4}

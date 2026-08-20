@@ -67,7 +67,7 @@ function Index() {
           </div>
         }
       >
-        <Canvas shadows camera={{ position: [0, 8, 17], fov: 50 }}>
+        <Canvas shadows camera={{ position: [0, 9, 21], fov: 55 }}>
           <BattleScene />
         </Canvas>
       </ClientOnly>
@@ -80,13 +80,13 @@ function Index() {
           </h1>
           <div className="mt-4 flex items-start justify-between">
             <HPBar
-              name="🐉 Emberfang"
+              name="Emberfang (Dragon)"
               hp={battle.dragonHP}
               max={battle.dragonMaxHP}
               color="bg-gradient-to-r from-red-700 to-orange-500"
             />
             <HPBar
-              name="🗿 Stone Golem"
+              name="Stone Golem"
               hp={battle.enemyHP}
               max={battle.enemyMaxHP}
               color="bg-gradient-to-r from-slate-500 to-sky-400"
@@ -119,8 +119,8 @@ function Index() {
           <div className="rounded-2xl border border-amber-200/20 bg-[#151020] px-12 py-10 text-center shadow-2xl">
             <p className="font-serif text-4xl font-bold text-amber-200">
               {battle.winner === "dragon"
-                ? "🐉 Emberfang Wins!"
-                : "🗿 Golem Wins!"}
+                ? "Emberfang Wins!"
+                : "Golem Wins!"}
             </p>
             <p className="mt-2 text-sm text-white/60">
               {battle.winner === "dragon"
