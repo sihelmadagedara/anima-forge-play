@@ -1,24 +1,141 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, ClientOnly } from "@tanstack/react-router";
+import { Canvas } from "@react-three/fiber";
+import { BattleScene } from "@/components/game/BattleScene";
+import { battleStore, useBattleStore } from "@/lib/battle-store";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Dragon Battle — 3D Animated Arena" },
+      {
+        name: "description",
+        content:
+          "A 3D animated dragon battle arena. Watch a fire-breathing dragon fight a stone golem with real-time combat AI, HP bars, and a battle log.",
+      },
+      { property: "og:title", content: "Dragon Battle — 3D Animated Arena" },
+      {
+        property: "og:description",
+        content:
+          "A 3D animated dragon battle arena with real-time combat AI, fire breath, and a battle log.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function HPBar({
+  name,
+  hp,
+  max,
+  color,
+}: {
+  name: string;
+  hp: number;
+  max: number;
+  color: string;
+}) {
+  const pct = Math.max(0, (hp / max) * 100);
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="w-56">
+      <div className="mb-1 flex items-baseline justify-between text-xs font-semibold tracking-wide text-amber-100/90">
+        <span>{name}</span>
+        <span>
+          {hp} / {max}
+        </span>
+      </div>
+      <div className="h-3 overflow-hidden rounded-full border border-white/10 bg-black/50">
+        <div
+          className={`h-full rounded-full transition-all duration-300 ${color}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function Index() {
+  const battle = useBattleStore();
+
+  return (
+    <div className="relative h-screen w-screen overflow-hidden bg-[#0b0e1a] font-sans">
+      <ClientOnly
+        fallback={
+          <div className="flex h-full items-center justify-center text-amber-100/70">
+            Summoning the dragon…
+          </div>
+        }
+      >
+        <Canvas shadows camera={{ position: [0, 8, 17], fov: 50 }}>
+          <BattleScene />
+        </Canvas>
+      </ClientOnly>
+
+      {/* HUD */}
+      <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-5">
+        <div>
+          <h1 className="text-center font-serif text-3xl font-bold tracking-wide text-amber-200 drop-shadow-[0_2px_8px_rgba(255,120,0,0.35)]">
+            Dragon Battle
+          </h1>
+          <div className="mt-4 flex items-start justify-between">
+            <HPBar
+              name="🐉 Emberfang"
+              hp={battle.dragonHP}
+              max={battle.dragonMaxHP}
+              color="bg-gradient-to-r from-red-700 to-orange-500"
+            />
+            <HPBar
+              name="🗿 Stone Golem"
+              hp={battle.enemyHP}
+              max={battle.enemyMaxHP}
+              color="bg-gradient-to-r from-slate-500 to-sky-400"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-end justify-between gap-4">
+          {/* Battle log */}
+          <div className="w-80 rounded-lg border border-white/10 bg-black/55 p-3 backdrop-blur-sm">
+            <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-amber-200/60">
+              Battle Log
+            </p>
+            <ul className="space-y-0.5 text-xs text-amber-50/85">
+              {battle.log.map((entry) => (
+                <li key={entry.id}>• {entry.text}</li>
+              ))}
+            </ul>
+          </div>
+
+          <p className="text-[11px] text-white/40">
+            Drag to orbit • Scroll to zoom
+          </p>
+        </div>
+      </div>
+
+      {/* Winner overlay */}
+      {battle.winner && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="rounded-2xl border border-amber-200/20 bg-[#151020] px-12 py-10 text-center shadow-2xl">
+            <p className="font-serif text-4xl font-bold text-amber-200">
+              {battle.winner === "dragon"
+                ? "🐉 Emberfang Wins!"
+                : "🗿 Golem Wins!"}
+            </p>
+            <p className="mt-2 text-sm text-white/60">
+              {battle.winner === "dragon"
+                ? "The arena smells of scorched stone."
+                : "The dragon has fallen… this time."}
+            </p>
+            <button
+              onClick={() => battleStore.restart()}
+              className="mt-6 rounded-lg bg-gradient-to-r from-red-700 to-orange-600 px-8 py-3 font-semibold text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
+            >
+              Restart Battle
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
