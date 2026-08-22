@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
@@ -14,6 +14,88 @@ const BODY = "#8c2f1b";
 const BELLY = "#d9a05b";
 const WING = "#5c1d10";
 const HORN = "#e8dcc8";
+
+// ---- Fire breath particles (ported from the 2D canvas demo) ----
+const FIRE_PARTICLES = 90;
+
+function FireParticles({ anim }: { anim: React.RefObject<DragonAnim> }) {
+  const points = useRef<THREE.Points>(null);
+  const data = useMemo(() => {
+    const positions = new Float32Array(FIRE_PARTICLES * 3);
+    const colors = new Float32Array(FIRE_PARTICLES * 3);
+    const velocities = new Float32Array(FIRE_PARTICLES * 3);
+    const baseColors = new Float32Array(FIRE_PARTICLES * 3);
+    const life = new Float32Array(FIRE_PARTICLES);
+    for (let i = 0; i < FIRE_PARTICLES; i++) positions[i * 3 + 1] = -999;
+    return { positions, colors, velocities, baseColors, life };
+  }, []);
+  const tmpColor = useMemo(() => new THREE.Color(), []);
+
+  useFrame(({ clock }, delta) => {
+    const a = anim.current;
+    const pts = points.current;
+    if (!a || !pts) return;
+    const firing = clock.elapsedTime < a.fireUntil;
+    const { positions, colors, velocities, baseColors, life } = data;
+
+    for (let i = 0; i < FIRE_PARTICLES; i++) {
+      const i3 = i * 3;
+      if (life[i] <= 0) {
+        if (firing) {
+          // Spawn at the mouth, jetting forward (+Z) with spread
+          positions[i3] = (Math.random() - 0.5) * 0.2;
+          positions[i3 + 1] = (Math.random() - 0.5) * 0.2;
+          positions[i3 + 2] = 0;
+          velocities[i3] = (Math.random() - 0.5) * 2.2;
+          velocities[i3 + 1] = (Math.random() - 0.5) * 2.2 + 0.6;
+          velocities[i3 + 2] = 7 + Math.random() * 5;
+          life[i] = 0.45 + Math.random() * 0.35;
+          // Red → yellow gradient, like the demo's hsl(0–40, 100%, 50%)
+          tmpColor.setHSL(Math.random() * 0.11, 1, 0.5 + Math.random() * 0.12);
+          baseColors[i3] = tmpColor.r;
+          baseColors[i3 + 1] = tmpColor.g;
+          baseColors[i3 + 2] = tmpColor.b;
+        }
+        continue;
+      }
+      life[i] -= delta;
+      positions[i3] += velocities[i3] * delta;
+      positions[i3 + 1] += velocities[i3 + 1] * delta;
+      positions[i3 + 2] += velocities[i3 + 2] * delta;
+      velocities[i3 + 1] += 2.5 * delta; // hot embers rise
+      velocities[i3 + 2] *= 1 - 1.2 * delta; // drag
+      const fade = THREE.MathUtils.clamp(life[i] / 0.5, 0, 1);
+      colors[i3] = baseColors[i3] * fade;
+      colors[i3 + 1] = baseColors[i3 + 1] * fade;
+      colors[i3 + 2] = baseColors[i3 + 2] * fade;
+      if (life[i] <= 0) positions[i3 + 1] = -999;
+    }
+
+    const geo = pts.geometry;
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.color.needsUpdate = true;
+  });
+
+  return (
+    <points ref={points} frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute
+          attach="attributes-position"
+          args={[data.positions, 3]}
+        />
+        <bufferAttribute attach="attributes-color" args={[data.colors, 3]} />
+      </bufferGeometry>
+      <pointsMaterial
+        size={0.32}
+        vertexColors
+        transparent
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
+        sizeAttenuation
+      />
+    </points>
+  );
+}
 
 export function DragonModel({ anim }: { anim: React.RefObject<DragonAnim> }) {
   const root = useRef<THREE.Group>(null);
@@ -169,6 +251,10 @@ export function DragonModel({ anim }: { anim: React.RefObject<DragonAnim> }) {
                 decay={2}
                 intensity={0}
               />
+            </group>
+            {/* Ember particles streaming from the snout */}
+            <group position={[0, -0.1, 1]}>
+              <FireParticles anim={anim} />
             </group>
           </group>
         </group>

@@ -7,16 +7,18 @@ import { DragonModel, type DragonAnim } from "./DragonModel";
 import { EnemyModel, type EnemyAnim } from "./EnemyModel";
 import { battleStore, useBattleStore } from "@/lib/battle-store";
 
-// ---- Dragon stats (ported from DragonController.cs) ----
+// ---- Dragon flight model (ported from DragonFlightController.cs) ----
 const DRAGON = {
-  moveSpeed: 7,
-  flySpeed: 6,
-  turnSpeed: 2.4,
-  attackRange: 6,
+  forwardSpeed: 12, // always auto-flies forward
+  pitchSpeed: 1.6, // W/S — dive / climb (rad/s)
+  yawSpeed: 1.1, // A/D — turn left / right (rad/s)
+  rollSpeed: 1.8, // Q/E — bank / roll (rad/s)
+  attackRange: 8,
   attackDamage: 20,
   timeBetweenAttacks: 1.5,
   maxHP: 200,
   maxAltitude: 14,
+  minAltitude: 0.4,
 };
 // Enemy (Stone Golem) stats
 const ENEMY = {
@@ -47,7 +49,7 @@ export function BattleScene() {
     dead: false,
     bank: 0,
     pitch: 0,
-    flapSpeed: 6,
+    flapSpeed: 7,
   });
   const enemyAnim = useRef<EnemyAnim>({ attackUntil: 0, dead: false });
 
@@ -103,7 +105,7 @@ export function BattleScene() {
       rockPos: new THREE.Vector3(),
       rockVel: new THREE.Vector3(),
     };
-    dragonAnim.current = { fireUntil: 0, dead: false, bank: 0, pitch: 0, flapSpeed: 6 };
+    dragonAnim.current = { fireUntil: 0, dead: false, bank: 0, pitch: 0, flapSpeed: 7 };
     enemyAnim.current = { attackUntil: 0, dead: false };
     keys.current = {};
     if (dragonGroup.current) {
@@ -149,22 +151,23 @@ export function BattleScene() {
       hitLight.current.intensity = t < s.hitLightUntil ? 25 : 0;
     }
 
-    // ---------- Player-controlled dragon ----------
+    // ---------- Player-controlled dragon (always-forward flight) ----------
     if (!s.over && s.dragonHP > 0) {
       const k = keys.current;
-      const turn = (k["KeyA"] ? 1 : 0) - (k["KeyD"] ? 1 : 0);
-      const forward =
-        (k["KeyW"] ? 1 : 0) - (k["KeyS"] ? 0.5 : 0);
-      const climb =
-        (k["Space"] ? 1 : 0) - (k["ShiftLeft"] || k["ShiftRight"] ? 1 : 0);
+      const pitch = (k["KeyW"] ? 1 : 0) - (k["KeyS"] ? 1 : 0);
+      const yaw = (k["KeyA"] ? 1 : 0) - (k["KeyD"] ? 1 : 0);
+      const roll = (k["KeyQ"] ? 1 : 0) - (k["KeyE"] ? 1 : 0);
 
-      dragon.rotation.y += turn * DRAGON.turnSpeed * delta;
-      if (forward !== 0) {
-        dragon.translateZ(forward * DRAGON.moveSpeed * delta);
-      }
+      // Steer like the Unity controller: Rotate(pitch, yaw, roll)...
+      dragon.rotateX(pitch * DRAGON.pitchSpeed * delta);
+      dragon.rotateY(yaw * DRAGON.yawSpeed * delta);
+      dragon.rotateZ(roll * DRAGON.rollSpeed * delta);
+      // ...then always move forward (like a bird in flight)
+      dragon.translateZ(DRAGON.forwardSpeed * delta);
+
       dragon.position.y = THREE.MathUtils.clamp(
-        dragon.position.y + climb * DRAGON.flySpeed * delta,
-        0,
+        dragon.position.y,
+        DRAGON.minAltitude,
         DRAGON.maxAltitude,
       );
 
@@ -176,11 +179,11 @@ export function BattleScene() {
         dragon.position.z *= scale;
       }
 
-      // Animation params
-      dragonAnim.current.bank = -turn * 0.5;
-      dragonAnim.current.pitch = -climb * 0.35 - (forward > 0 ? 0.08 : 0);
+      // Animation params (wings pump harder while maneuvering)
+      dragonAnim.current.bank = 0;
+      dragonAnim.current.pitch = 0;
       dragonAnim.current.flapSpeed =
-        6 + Math.abs(forward) * 5 + Math.abs(climb) * 8;
+        7 + Math.abs(pitch) * 4 + Math.abs(roll) * 3;
 
       // Fire breath attack (F key)
       if (k["KeyF"] && t >= s.nextDragonAttack && s.enemyHP > 0) {
