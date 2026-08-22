@@ -40,7 +40,7 @@ function FireParticles({ anim }: { anim: React.RefObject<DragonAnim> }) {
 
     for (let i = 0; i < FIRE_PARTICLES; i++) {
       const i3 = i * 3;
-      if (life[i] <= 0) {
+      if (life[i]! <= 0) {
         if (firing) {
           // Spawn at the mouth, jetting forward (+Z) with spread
           positions[i3] = (Math.random() - 0.5) * 0.2;
@@ -58,22 +58,24 @@ function FireParticles({ anim }: { anim: React.RefObject<DragonAnim> }) {
         }
         continue;
       }
-      life[i] -= delta;
-      positions[i3] += velocities[i3] * delta;
-      positions[i3 + 1] += velocities[i3 + 1] * delta;
-      positions[i3 + 2] += velocities[i3 + 2] * delta;
-      velocities[i3 + 1] += 2.5 * delta; // hot embers rise
-      velocities[i3 + 2] *= 1 - 1.2 * delta; // drag
-      const fade = THREE.MathUtils.clamp(life[i] / 0.5, 0, 1);
-      colors[i3] = baseColors[i3] * fade;
-      colors[i3 + 1] = baseColors[i3 + 1] * fade;
-      colors[i3 + 2] = baseColors[i3 + 2] * fade;
-      if (life[i] <= 0) positions[i3 + 1] = -999;
+      const l = life[i]! - delta;
+      life[i] = l;
+      positions[i3] = positions[i3]! + velocities[i3]! * delta;
+      positions[i3 + 1] = positions[i3 + 1]! + velocities[i3 + 1]! * delta;
+      positions[i3 + 2] = positions[i3 + 2]! + velocities[i3 + 2]! * delta;
+      velocities[i3 + 1] = velocities[i3 + 1]! + 2.5 * delta; // hot embers rise
+      velocities[i3 + 2] = velocities[i3 + 2]! * (1 - 1.2 * delta); // drag
+      const fade = THREE.MathUtils.clamp(l / 0.5, 0, 1);
+      colors[i3] = baseColors[i3]! * fade;
+      colors[i3 + 1] = baseColors[i3 + 1]! * fade;
+      colors[i3 + 2] = baseColors[i3 + 2]! * fade;
+      if (l <= 0) positions[i3 + 1] = -999;
     }
 
-    const geo = pts.geometry;
-    geo.attributes.position.needsUpdate = true;
-    geo.attributes.color.needsUpdate = true;
+    const posAttr = pts.geometry.attributes["position"];
+    const colAttr = pts.geometry.attributes["color"];
+    if (posAttr) posAttr.needsUpdate = true;
+    if (colAttr) colAttr.needsUpdate = true;
   });
 
   return (
