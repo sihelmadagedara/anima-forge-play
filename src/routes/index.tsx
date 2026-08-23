@@ -91,7 +91,7 @@ function Index() {
               color="bg-gradient-to-r from-red-700 to-orange-500"
             />
             <HPBar
-              name="Stone Golem"
+              name="Iron Golem"
               hp={battle.enemyHP}
               max={battle.enemyMaxHP}
               color="bg-gradient-to-r from-slate-500 to-sky-400"
