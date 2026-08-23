@@ -2,21 +2,22 @@ import { createFileRoute, ClientOnly } from "@tanstack/react-router";
 import { Canvas } from "@react-three/fiber";
 import { BattleScene } from "@/components/game/BattleScene";
 import { battleStore, useBattleStore } from "@/lib/battle-store";
+import gameLogo from "@/assets/game-logo.png.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Dragon Battle — 3D Animated Arena" },
+      { title: "Dragon vs Iron Golem — 3D Battle Arena" },
       {
         name: "description",
         content:
-          "A 3D animated dragon battle arena. Watch a fire-breathing dragon fight a stone golem with real-time combat AI, HP bars, and a battle log.",
+          "Fly a fire-breathing dragon in a 3D battle arena against the Iron Golem. Real-time combat AI, fire breath, boulders, and a battle log.",
       },
-      { property: "og:title", content: "Dragon Battle — 3D Animated Arena" },
+      { property: "og:title", content: "Dragon vs Iron Golem — 3D Battle Arena" },
       {
         property: "og:description",
         content:
-          "A 3D animated dragon battle arena with real-time combat AI, fire breath, and a battle log.",
+          "Fly a fire-breathing dragon in a 3D battle arena against the Iron Golem. Unleash the chaos, fight for survival.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -75,10 +76,14 @@ function Index() {
       {/* HUD */}
       <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-5">
         <div>
-          <h1 className="text-center font-serif text-3xl font-bold tracking-wide text-amber-200 drop-shadow-[0_2px_8px_rgba(255,120,0,0.35)]">
-            Dragon Battle
+          <h1 className="flex justify-center">
+            <img
+              src={gameLogo.url}
+              alt="Dragon vs Iron Golem — Unleash the Chaos, Fight for Survival"
+              className="h-24 w-auto drop-shadow-[0_4px_16px_rgba(255,120,0,0.35)] sm:h-28"
+            />
           </h1>
-          <div className="mt-4 flex items-start justify-between">
+          <div className="mt-2 flex items-start justify-between">
             <HPBar
               name="Emberfang (Dragon)"
               hp={battle.dragonHP}
@@ -86,7 +91,7 @@ function Index() {
               color="bg-gradient-to-r from-red-700 to-orange-500"
             />
             <HPBar
-              name="Stone Golem"
+              name="Iron Golem"
               hp={battle.enemyHP}
               max={battle.enemyMaxHP}
               color="bg-gradient-to-r from-slate-500 to-sky-400"
