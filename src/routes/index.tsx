@@ -2,21 +2,22 @@ import { createFileRoute, ClientOnly } from "@tanstack/react-router";
 import { Canvas } from "@react-three/fiber";
 import { BattleScene } from "@/components/game/BattleScene";
 import { battleStore, useBattleStore } from "@/lib/battle-store";
+import gameLogo from "@/assets/game-logo.png.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Dragon Battle — 3D Animated Arena" },
+      { title: "Dragon vs Iron Golem — 3D Battle Arena" },
       {
         name: "description",
         content:
-          "A 3D animated dragon battle arena. Watch a fire-breathing dragon fight a stone golem with real-time combat AI, HP bars, and a battle log.",
+          "Fly a fire-breathing dragon in a 3D battle arena against the Iron Golem. Real-time combat AI, fire breath, boulders, and a battle log.",
       },
-      { property: "og:title", content: "Dragon Battle — 3D Animated Arena" },
+      { property: "og:title", content: "Dragon vs Iron Golem — 3D Battle Arena" },
       {
         property: "og:description",
         content:
-          "A 3D animated dragon battle arena with real-time combat AI, fire breath, and a battle log.",
+          "Fly a fire-breathing dragon in a 3D battle arena against the Iron Golem. Unleash the chaos, fight for survival.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
