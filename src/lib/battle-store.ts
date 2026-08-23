@@ -61,15 +61,13 @@ export const battleStore = {
     emit();
   },
   selectDragon(speciesId: string, dragonName: string) {
-    if (speciesId === state.speciesId && state.battleId >= 0) {
-      state = {
-        ...initial,
-        speciesId,
-        log: [{ id: ++logId, text: `${dragonName} takes to the skies!` }],
-        battleId: state.battleId + 1,
-      };
-      emit();
-    }
+    state = {
+      ...initial,
+      speciesId,
+      log: [{ id: ++logId, text: `${dragonName} takes to the skies!` }],
+      battleId: state.battleId + 1,
+    };
+    emit();
   },
 };
 
