@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import type { DragonSpecies } from "@/lib/dragons";
 
 export type DragonAnim = {
   fireUntil: number;
@@ -10,15 +11,16 @@ export type DragonAnim = {
   flapSpeed: number;
 };
 
-const BODY = "#8c2f1b";
-const BELLY = "#d9a05b";
-const WING = "#5c1d10";
-const HORN = "#e8dcc8";
-
-// ---- Fire breath particles (ported from the 2D canvas demo) ----
+// ---- Breath particles (ported from the 2D canvas demo) ----
 const FIRE_PARTICLES = 90;
 
-function FireParticles({ anim }: { anim: React.RefObject<DragonAnim> }) {
+function FireParticles({
+  anim,
+  species,
+}: {
+  anim: React.RefObject<DragonAnim>;
+  species: DragonSpecies;
+}) {
   const points = useRef<THREE.Points>(null);
   const data = useMemo(() => {
     const positions = new Float32Array(FIRE_PARTICLES * 3);
@@ -50,8 +52,13 @@ function FireParticles({ anim }: { anim: React.RefObject<DragonAnim> }) {
           velocities[i3 + 1] = (Math.random() - 0.5) * 2.2 + 0.6;
           velocities[i3 + 2] = 7 + Math.random() * 5;
           life[i] = 0.45 + Math.random() * 0.35;
-          // Red → yellow gradient, like the demo's hsl(0–40, 100%, 50%)
-          tmpColor.setHSL(Math.random() * 0.11, 1, 0.5 + Math.random() * 0.12);
+          // Elemental gradient — hue range depends on the dragon species
+          const { hueMin, hueMax } = species.particle;
+          tmpColor.setHSL(
+            hueMin + Math.random() * (hueMax - hueMin),
+            1,
+            0.5 + Math.random() * 0.12,
+          );
           baseColors[i3] = tmpColor.r;
           baseColors[i3 + 1] = tmpColor.g;
           baseColors[i3 + 2] = tmpColor.b;
@@ -99,7 +106,14 @@ function FireParticles({ anim }: { anim: React.RefObject<DragonAnim> }) {
   );
 }
 
-export function DragonModel({ anim }: { anim: React.RefObject<DragonAnim> }) {
+export function DragonModel({
+  anim,
+  species,
+}: {
+  anim: React.RefObject<DragonAnim>;
+  species: DragonSpecies;
+}) {
+  const C = species.colors;
   const root = useRef<THREE.Group>(null);
   const tilt = useRef<THREE.Group>(null);
   const leftWing = useRef<THREE.Group>(null);

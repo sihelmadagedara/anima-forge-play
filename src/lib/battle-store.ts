@@ -10,6 +10,7 @@ export type BattleSnapshot = {
   log: BattleLogEntry[];
   winner: "dragon" | "enemy" | null;
   battleId: number;
+  speciesId: string;
 };
 
 const initial: BattleSnapshot = {
@@ -20,6 +21,7 @@ const initial: BattleSnapshot = {
   log: [{ id: 0, text: "A wild Iron Golem appears!" }],
   winner: null,
   battleId: 0,
+  speciesId: "fire",
 };
 
 let state: BattleSnapshot = initial;
@@ -52,7 +54,17 @@ export const battleStore = {
   restart() {
     state = {
       ...initial,
+      speciesId: state.speciesId,
       log: [{ id: ++logId, text: "A new battle begins!" }],
+      battleId: state.battleId + 1,
+    };
+    emit();
+  },
+  selectDragon(speciesId: string, dragonName: string) {
+    state = {
+      ...initial,
+      speciesId,
+      log: [{ id: ++logId, text: `${dragonName} takes to the skies!` }],
       battleId: state.battleId + 1,
     };
     emit();
