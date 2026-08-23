@@ -206,7 +206,7 @@ export function BattleScene() {
           if (s.enemyHP <= 0) {
             enemyAnim.current.dead = true;
             s.over = true;
-            battleStore.addLog("The Stone Golem crumbles to rubble!");
+            battleStore.addLog("The Iron Golem crumbles to rubble!");
             battleStore.patch({ winner: "dragon" });
           }
         } else {

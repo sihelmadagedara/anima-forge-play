@@ -17,7 +17,7 @@ const initial: BattleSnapshot = {
   dragonMaxHP: 200,
   enemyHP: 150,
   enemyMaxHP: 150,
-  log: [{ id: 0, text: "A wild Stone Golem appears!" }],
+  log: [{ id: 0, text: "A wild Iron Golem appears!" }],
   winner: null,
   battleId: 0,
 };

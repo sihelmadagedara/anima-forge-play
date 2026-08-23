@@ -76,10 +76,14 @@ function Index() {
       {/* HUD */}
       <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-5">
         <div>
-          <h1 className="text-center font-serif text-3xl font-bold tracking-wide text-amber-200 drop-shadow-[0_2px_8px_rgba(255,120,0,0.35)]">
-            Dragon Battle
+          <h1 className="flex justify-center">
+            <img
+              src={gameLogo.url}
+              alt="Dragon vs Iron Golem — Unleash the Chaos, Fight for Survival"
+              className="h-24 w-auto drop-shadow-[0_4px_16px_rgba(255,120,0,0.35)] sm:h-28"
+            />
           </h1>
-          <div className="mt-4 flex items-start justify-between">
+          <div className="mt-2 flex items-start justify-between">
             <HPBar
               name="Emberfang (Dragon)"
               hp={battle.dragonHP}
