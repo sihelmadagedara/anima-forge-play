@@ -245,13 +245,13 @@ export function BattleScene() {
           s.nextEnemyAttack = t + ENEMY.timeBetweenAttacks;
           enemyAnim.current.attackUntil = t + 0.5;
           battleStore.addLog(
-            `Golem smashes! Dragon took ${ENEMY.attackDamage} damage! (HP: ${s.dragonHP})`,
+            `Golem smashes! ${species.name} took ${ENEMY.attackDamage} damage! (HP: ${s.dragonHP})`,
           );
           battleStore.patch({ dragonHP: s.dragonHP });
           if (s.dragonHP <= 0) {
             dragonAnim.current.dead = true;
             s.over = true;
-            battleStore.addLog("Dragon has been defeated!");
+            battleStore.addLog(`${species.name} has been defeated!`);
             battleStore.patch({ winner: "enemy" });
           }
         }
@@ -287,13 +287,13 @@ export function BattleScene() {
         s.rockActive = false;
         s.dragonHP = Math.max(0, s.dragonHP - ENEMY.rockDamage);
         battleStore.addLog(
-          `Boulder hits! Dragon took ${ENEMY.rockDamage} damage! (HP: ${s.dragonHP})`,
+          `Boulder hits! ${species.name} took ${ENEMY.rockDamage} damage! (HP: ${s.dragonHP})`,
         );
         battleStore.patch({ dragonHP: s.dragonHP });
         if (s.dragonHP <= 0) {
           dragonAnim.current.dead = true;
           s.over = true;
-          battleStore.addLog("Dragon has been defeated!");
+          battleStore.addLog(`${species.name} has been defeated!`);
           battleStore.patch({ winner: "enemy" });
         }
       } else if (s.rockPos.y < 0 || s.rockPos.length() > 60) {
