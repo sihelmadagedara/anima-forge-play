@@ -2,6 +2,7 @@ import { createFileRoute, ClientOnly } from "@tanstack/react-router";
 import { Canvas } from "@react-three/fiber";
 import { BattleScene } from "@/components/game/BattleScene";
 import { battleStore, useBattleStore } from "@/lib/battle-store";
+import { DRAGONS, getDragon } from "@/lib/dragons";
 import gameLogo from "@/assets/game-logo.png.asset.json";
 
 export const Route = createFileRoute("/")({
@@ -58,6 +59,7 @@ function HPBar({
 
 function Index() {
   const battle = useBattleStore();
+  const species = getDragon(battle.speciesId);
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#0b0e1a] font-sans">
@@ -85,10 +87,10 @@ function Index() {
           </h1>
           <div className="mt-2 flex items-start justify-between">
             <HPBar
-              name="Emberfang (Dragon)"
+              name={`${species.name} (${species.title})`}
               hp={battle.dragonHP}
               max={battle.dragonMaxHP}
-              color="bg-gradient-to-r from-red-700 to-orange-500"
+              color={species.hudGradient}
             />
             <HPBar
               name="Iron Golem"
@@ -96,6 +98,33 @@ function Index() {
               max={battle.enemyMaxHP}
               color="bg-gradient-to-r from-slate-500 to-sky-400"
             />
+          </div>
+
+          {/* Dragon selector */}
+          <div className="pointer-events-auto mt-3 flex justify-center gap-2">
+            {DRAGONS.map((d) => {
+              const active = d.id === battle.speciesId;
+              return (
+                <button
+                  key={d.id}
+                  onClick={() => battleStore.selectDragon(d.id, d.name)}
+                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold backdrop-blur-sm transition-all hover:scale-105 active:scale-95 ${
+                    active
+                      ? "border-amber-200/60 bg-black/70 text-amber-100 shadow-[0_0_14px_rgba(255,180,60,0.25)]"
+                      : "border-white/10 bg-black/45 text-white/60 hover:text-white/90"
+                  }`}
+                >
+                  <span
+                    className="inline-block h-2.5 w-2.5 rounded-full"
+                    style={{
+                      backgroundColor: d.swatch,
+                      boxShadow: active ? `0 0 8px ${d.swatch}` : undefined,
+                    }}
+                  />
+                  {d.name}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -128,7 +157,7 @@ function Index() {
           <div className="rounded-2xl border border-amber-200/20 bg-[#151020] px-12 py-10 text-center shadow-2xl">
             <p className="font-serif text-4xl font-bold text-amber-200">
               {battle.winner === "dragon"
-                ? "Emberfang Wins!"
+                ? `${species.name} Wins!`
                 : "Golem Wins!"}
             </p>
             <p className="mt-2 text-sm text-white/60">

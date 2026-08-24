@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { DragonModel, type DragonAnim } from "./DragonModel";
 import { EnemyModel, type EnemyAnim } from "./EnemyModel";
 import { battleStore, useBattleStore } from "@/lib/battle-store";
+import { getDragon } from "@/lib/dragons";
 
 // ---- Dragon flight model (ported from DragonFlightController.cs) ----
 const DRAGON = {
@@ -36,7 +37,8 @@ const ENEMY_START = new THREE.Vector3(8, 0, 0);
 const ARENA_RADIUS = 30;
 
 export function BattleScene() {
-  const { battleId } = useBattleStore();
+  const { battleId, speciesId } = useBattleStore();
+  const species = getDragon(speciesId);
 
   const dragonGroup = useRef<THREE.Group>(null);
   const enemyGroup = useRef<THREE.Group>(null);
@@ -200,7 +202,7 @@ export function BattleScene() {
             hitLight.current.position.copy(enemy.position).setY(2);
           }
           battleStore.addLog(
-            `Dragon breathes fire! Dealt ${DRAGON.attackDamage} damage.`,
+            `${species.name} ${species.breathVerb}! Dealt ${DRAGON.attackDamage} damage.`,
           );
           battleStore.patch({ enemyHP: s.enemyHP });
           if (s.enemyHP <= 0) {
@@ -210,7 +212,7 @@ export function BattleScene() {
             battleStore.patch({ winner: "dragon" });
           }
         } else {
-          battleStore.addLog("Fire breath misses — get closer and aim!");
+          battleStore.addLog("Breath attack misses — get closer and aim!");
         }
       }
     }
@@ -243,13 +245,13 @@ export function BattleScene() {
           s.nextEnemyAttack = t + ENEMY.timeBetweenAttacks;
           enemyAnim.current.attackUntil = t + 0.5;
           battleStore.addLog(
-            `Golem smashes! Dragon took ${ENEMY.attackDamage} damage! (HP: ${s.dragonHP})`,
+            `Golem smashes! ${species.name} took ${ENEMY.attackDamage} damage! (HP: ${s.dragonHP})`,
           );
           battleStore.patch({ dragonHP: s.dragonHP });
           if (s.dragonHP <= 0) {
             dragonAnim.current.dead = true;
             s.over = true;
-            battleStore.addLog("Dragon has been defeated!");
+            battleStore.addLog(`${species.name} has been defeated!`);
             battleStore.patch({ winner: "enemy" });
           }
         }
@@ -285,13 +287,13 @@ export function BattleScene() {
         s.rockActive = false;
         s.dragonHP = Math.max(0, s.dragonHP - ENEMY.rockDamage);
         battleStore.addLog(
-          `Boulder hits! Dragon took ${ENEMY.rockDamage} damage! (HP: ${s.dragonHP})`,
+          `Boulder hits! ${species.name} took ${ENEMY.rockDamage} damage! (HP: ${s.dragonHP})`,
         );
         battleStore.patch({ dragonHP: s.dragonHP });
         if (s.dragonHP <= 0) {
           dragonAnim.current.dead = true;
           s.over = true;
-          battleStore.addLog("Dragon has been defeated!");
+          battleStore.addLog(`${species.name} has been defeated!`);
           battleStore.patch({ winner: "enemy" });
         }
       } else if (s.rockPos.y < 0 || s.rockPos.length() > 60) {
@@ -348,7 +350,7 @@ export function BattleScene() {
 
       {/* Combatants */}
       <group ref={dragonGroup} position={DRAGON_START} rotation={[0, Math.PI / 2, 0]}>
-        <DragonModel anim={dragonAnim} />
+        <DragonModel anim={dragonAnim} species={species} />
       </group>
       <group ref={enemyGroup} position={ENEMY_START} rotation={[0, -Math.PI / 2, 0]}>
         <EnemyModel anim={enemyAnim} />

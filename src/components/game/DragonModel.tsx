@@ -184,64 +184,64 @@ export function DragonModel({
         {/* Body */}
         <mesh position={[0, 1.1, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
           <capsuleGeometry args={[0.7, 1.6, 6, 14]} />
-          <meshStandardMaterial color={BODY} roughness={0.6} />
+          <meshStandardMaterial color={C.body} roughness={0.6} />
         </mesh>
         {/* Belly plate */}
         <mesh position={[0, 0.85, 0.1]} rotation={[Math.PI / 2, 0, 0]}>
           <capsuleGeometry args={[0.5, 1.4, 6, 12]} />
-          <meshStandardMaterial color={BELLY} roughness={0.8} />
+          <meshStandardMaterial color={C.belly} roughness={0.8} />
         </mesh>
 
         {/* Neck + head (front = +Z) */}
         <group position={[0, 1.5, 0.9]}>
           <mesh position={[0, 0.25, 0.25]} rotation={[0.6, 0, 0]} castShadow>
             <capsuleGeometry args={[0.32, 0.7, 6, 10]} />
-            <meshStandardMaterial color={BODY} roughness={0.6} />
+            <meshStandardMaterial color={C.body} roughness={0.6} />
           </mesh>
           <group position={[0, 0.75, 0.75]}>
             {/* Skull */}
             <mesh castShadow>
               <boxGeometry args={[0.62, 0.5, 0.7]} />
-              <meshStandardMaterial color={BODY} roughness={0.55} />
+              <meshStandardMaterial color={C.body} roughness={0.55} />
             </mesh>
             {/* Snout */}
             <mesh position={[0, -0.08, 0.55]} rotation={[Math.PI / 2, 0, 0]}>
               <coneGeometry args={[0.26, 0.7, 4]} />
-              <meshStandardMaterial color={BODY} roughness={0.55} />
+              <meshStandardMaterial color={C.body} roughness={0.55} />
             </mesh>
             {/* Eyes */}
             <mesh position={[0.22, 0.12, 0.3]}>
               <sphereGeometry args={[0.07, 8, 8]} />
               <meshStandardMaterial
-                color="#ffcf3f"
-                emissive="#ff9d00"
+                color={C.eye}
+                emissive={C.eyeEmissive}
                 emissiveIntensity={2.5}
               />
             </mesh>
             <mesh position={[-0.22, 0.12, 0.3]}>
               <sphereGeometry args={[0.07, 8, 8]} />
               <meshStandardMaterial
-                color="#ffcf3f"
-                emissive="#ff9d00"
+                color={C.eye}
+                emissive={C.eyeEmissive}
                 emissiveIntensity={2.5}
               />
             </mesh>
             {/* Horns */}
             <mesh position={[0.2, 0.35, -0.2]} rotation={[-0.7, 0, 0.2]}>
               <coneGeometry args={[0.08, 0.5, 6]} />
-              <meshStandardMaterial color={HORN} roughness={0.4} />
+              <meshStandardMaterial color={C.horn} roughness={0.4} />
             </mesh>
             <mesh position={[-0.2, 0.35, -0.2]} rotation={[-0.7, 0, -0.2]}>
               <coneGeometry args={[0.08, 0.5, 6]} />
-              <meshStandardMaterial color={HORN} roughness={0.4} />
+              <meshStandardMaterial color={C.horn} roughness={0.4} />
             </mesh>
 
-            {/* Fire breath */}
+            {/* Elemental breath */}
             <group ref={fire} visible={false} position={[0, -0.1, 1]}>
               <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 1.4]}>
                 <coneGeometry args={[0.9, 3.2, 12, 1, true]} />
                 <meshBasicMaterial
-                  color="#ff6a00"
+                  color={C.breathOuter}
                   transparent
                   opacity={0.55}
                   blending={THREE.AdditiveBlending}
@@ -252,7 +252,7 @@ export function DragonModel({
               <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 1]}>
                 <coneGeometry args={[0.45, 2.4, 10, 1, true]} />
                 <meshBasicMaterial
-                  color="#ffd23f"
+                  color={C.breathInner}
                   transparent
                   opacity={0.8}
                   blending={THREE.AdditiveBlending}
@@ -262,15 +262,15 @@ export function DragonModel({
               </mesh>
               <pointLight
                 ref={fireLight}
-                color="#ff7b1c"
+                color={C.breathLight}
                 distance={12}
                 decay={2}
                 intensity={0}
               />
             </group>
-            {/* Ember particles streaming from the snout */}
+            {/* Breath particles streaming from the snout */}
             <group position={[0, -0.1, 1]}>
-              <FireParticles anim={anim} />
+              <FireParticles anim={anim} species={species} />
             </group>
           </group>
         </group>
@@ -280,7 +280,7 @@ export function DragonModel({
           <mesh position={[1.1, 0, -0.2]} rotation={[0, 0.15, 0]} castShadow>
             <boxGeometry args={[2.2, 0.06, 1.3]} />
             <meshStandardMaterial
-              color={WING}
+              color={C.wing}
               roughness={0.7}
               side={THREE.DoubleSide}
             />
@@ -290,7 +290,7 @@ export function DragonModel({
           <mesh position={[-1.1, 0, -0.2]} rotation={[0, -0.15, 0]} castShadow>
             <boxGeometry args={[2.2, 0.06, 1.3]} />
             <meshStandardMaterial
-              color={WING}
+              color={C.wing}
               roughness={0.7}
               side={THREE.DoubleSide}
             />
@@ -301,11 +301,11 @@ export function DragonModel({
         <group position={[0, 1.1, -1.1]} ref={tail}>
           <mesh position={[0, 0, -0.5]} rotation={[Math.PI / 2, 0, 0]} castShadow>
             <coneGeometry args={[0.4, 1.6, 8]} />
-            <meshStandardMaterial color={BODY} roughness={0.6} />
+            <meshStandardMaterial color={C.body} roughness={0.6} />
           </mesh>
           <mesh position={[0, 0.1, -1.35]} rotation={[Math.PI / 2, 0, 0]}>
             <coneGeometry args={[0.18, 1, 6]} />
-            <meshStandardMaterial color={HORN} roughness={0.5} />
+            <meshStandardMaterial color={C.horn} roughness={0.5} />
           </mesh>
         </group>
 
@@ -320,7 +320,7 @@ export function DragonModel({
         ).map((p, i) => (
           <mesh key={i} position={p} castShadow>
             <cylinderGeometry args={[0.16, 0.2, 0.9, 8]} />
-            <meshStandardMaterial color={BODY} roughness={0.65} />
+            <meshStandardMaterial color={C.body} roughness={0.65} />
           </mesh>
         ))}
       </group>
