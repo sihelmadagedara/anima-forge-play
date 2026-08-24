@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { getGolem } from "./golems";
 
 export type BattleLogEntry = { id: number; text: string };
 
@@ -11,17 +12,29 @@ export type BattleSnapshot = {
   winner: "dragon" | "enemy" | null;
   battleId: number;
   speciesId: string;
+  golemId: string;
+  /** Date.now() timestamp when the dragon's special ability is ready again */
+  specialCooldownEnd: number;
 };
+
+const defaultGolem = getGolem("iron");
 
 const initial: BattleSnapshot = {
   dragonHP: 200,
   dragonMaxHP: 200,
-  enemyHP: 150,
-  enemyMaxHP: 150,
-  log: [{ id: 0, text: "A wild Iron Golem appears!" }],
+  enemyHP: defaultGolem.maxHP,
+  enemyMaxHP: defaultGolem.maxHP,
+  log: [
+    {
+      id: 0,
+      text: `A wild ${defaultGolem.name} the ${defaultGolem.title} appears!`,
+    },
+  ],
   winner: null,
   battleId: 0,
   speciesId: "fire",
+  golemId: "iron",
+  specialCooldownEnd: 0,
 };
 
 let state: BattleSnapshot = initial;
@@ -52,19 +65,45 @@ export const battleStore = {
     emit();
   },
   restart() {
+    const golem = getGolem(state.golemId);
     state = {
       ...initial,
       speciesId: state.speciesId,
+      golemId: state.golemId,
+      enemyHP: golem.maxHP,
+      enemyMaxHP: golem.maxHP,
       log: [{ id: ++logId, text: "A new battle begins!" }],
       battleId: state.battleId + 1,
     };
     emit();
   },
   selectDragon(speciesId: string, dragonName: string) {
+    const golem = getGolem(state.golemId);
     state = {
       ...initial,
       speciesId,
+      golemId: state.golemId,
+      enemyHP: golem.maxHP,
+      enemyMaxHP: golem.maxHP,
       log: [{ id: ++logId, text: `${dragonName} takes to the skies!` }],
+      battleId: state.battleId + 1,
+    };
+    emit();
+  },
+  selectGolem(golemId: string) {
+    const golem = getGolem(golemId);
+    state = {
+      ...initial,
+      speciesId: state.speciesId,
+      golemId,
+      enemyHP: golem.maxHP,
+      enemyMaxHP: golem.maxHP,
+      log: [
+        {
+          id: ++logId,
+          text: `A wild ${golem.name} the ${golem.title} appears!`,
+        },
+      ],
       battleId: state.battleId + 1,
     };
     emit();
