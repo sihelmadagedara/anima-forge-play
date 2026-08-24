@@ -212,7 +212,7 @@ export function BattleScene() {
             battleStore.patch({ winner: "dragon" });
           }
         } else {
-          battleStore.addLog("Fire breath misses — get closer and aim!");
+          battleStore.addLog("Breath attack misses — get closer and aim!");
         }
       }
     }
