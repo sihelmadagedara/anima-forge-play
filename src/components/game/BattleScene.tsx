@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { DragonModel, type DragonAnim } from "./DragonModel";
 import { EnemyModel, type EnemyAnim } from "./EnemyModel";
 import { battleStore, useBattleStore } from "@/lib/battle-store";
+import { getDragon } from "@/lib/dragons";
 
 // ---- Dragon flight model (ported from DragonFlightController.cs) ----
 const DRAGON = {
@@ -36,7 +37,8 @@ const ENEMY_START = new THREE.Vector3(8, 0, 0);
 const ARENA_RADIUS = 30;
 
 export function BattleScene() {
-  const { battleId } = useBattleStore();
+  const { battleId, speciesId } = useBattleStore();
+  const species = getDragon(speciesId);
 
   const dragonGroup = useRef<THREE.Group>(null);
   const enemyGroup = useRef<THREE.Group>(null);
@@ -200,7 +202,7 @@ export function BattleScene() {
             hitLight.current.position.copy(enemy.position).setY(2);
           }
           battleStore.addLog(
-            `Dragon breathes fire! Dealt ${DRAGON.attackDamage} damage.`,
+            `${species.name} ${species.breathVerb}! Dealt ${DRAGON.attackDamage} damage.`,
           );
           battleStore.patch({ enemyHP: s.enemyHP });
           if (s.enemyHP <= 0) {
@@ -348,7 +350,7 @@ export function BattleScene() {
 
       {/* Combatants */}
       <group ref={dragonGroup} position={DRAGON_START} rotation={[0, Math.PI / 2, 0]}>
-        <DragonModel anim={dragonAnim} />
+        <DragonModel anim={dragonAnim} species={species} />
       </group>
       <group ref={enemyGroup} position={ENEMY_START} rotation={[0, -Math.PI / 2, 0]}>
         <EnemyModel anim={enemyAnim} />
