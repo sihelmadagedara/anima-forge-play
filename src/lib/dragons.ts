@@ -19,6 +19,15 @@ export type DragonSpecies = {
   };
   /** Breath particle gradient (HSL) */
   particle: { hueMin: number; hueMax: number };
+  /** Signature ability, named after the dragon's element (R key) */
+  ability: {
+    name: string;
+    desc: string;
+    kind: "inferno" | "glacial" | "venom" | "void";
+    damage: number;
+    /** Seconds before it can be used again */
+    cooldown: number;
+  };
   /** Tailwind gradient classes for the HUD health bar */
   hudGradient: string;
   /** Swatch color for the dragon selector */
