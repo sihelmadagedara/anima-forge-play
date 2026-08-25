@@ -3,6 +3,7 @@ import { Canvas } from "@react-three/fiber";
 import { BattleScene } from "@/components/game/BattleScene";
 import { battleStore, useBattleStore } from "@/lib/battle-store";
 import { DRAGONS, getDragon } from "@/lib/dragons";
+import { GOLEMS, getGolem } from "@/lib/golems";
 import gameLogo from "@/assets/game-logo.png.asset.json";
 
 export const Route = createFileRoute("/")({
