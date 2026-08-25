@@ -7,6 +7,7 @@ import { DragonModel, type DragonAnim } from "./DragonModel";
 import { EnemyModel, type EnemyAnim } from "./EnemyModel";
 import { battleStore, useBattleStore } from "@/lib/battle-store";
 import { getDragon } from "@/lib/dragons";
+import { getGolem } from "@/lib/golems";
 
 // ---- Dragon flight model (ported from DragonFlightController.cs) ----
 const DRAGON = {
@@ -20,16 +21,13 @@ const DRAGON = {
   maxHP: 200,
   maxAltitude: 14,
   minAltitude: 0.4,
+  specialRange: 10,
 };
-// Enemy (Stone Golem) stats
+// Shared enemy timings (per-golem stats live in src/lib/golems.ts)
 const ENEMY = {
-  moveSpeed: 3.2,
   attackRange: 2.6,
-  attackDamage: 12,
   timeBetweenAttacks: 2,
-  rockDamage: 8,
   rockCooldown: 3,
-  maxHP: 150,
 };
 
 const DRAGON_START = new THREE.Vector3(-8, 0, 0);
@@ -37,8 +35,9 @@ const ENEMY_START = new THREE.Vector3(8, 0, 0);
 const ARENA_RADIUS = 30;
 
 export function BattleScene() {
-  const { battleId, speciesId } = useBattleStore();
+  const { battleId, speciesId, golemId } = useBattleStore();
   const species = getDragon(speciesId);
+  const golem = getGolem(golemId);
 
   const dragonGroup = useRef<THREE.Group>(null);
   const enemyGroup = useRef<THREE.Group>(null);
@@ -53,7 +52,12 @@ export function BattleScene() {
     pitch: 0,
     flapSpeed: 7,
   });
-  const enemyAnim = useRef<EnemyAnim>({ attackUntil: 0, dead: false });
+  const enemyAnim = useRef<EnemyAnim>({
+    attackUntil: 0,
+    dead: false,
+    frozenUntil: 0,
+    poisonedUntil: 0,
+  });
 
   const keys = useRef<Record<string, boolean>>({});
   const prevDragonPos = useRef(DRAGON_START.clone());
@@ -61,15 +65,23 @@ export function BattleScene() {
 
   const sim = useRef({
     dragonHP: DRAGON.maxHP,
-    enemyHP: ENEMY.maxHP,
+    enemyHP: golem.maxHP,
     nextDragonAttack: 0,
     nextEnemyAttack: 0,
     nextRockThrow: 0,
+    nextSpecial: 0,
     over: false,
     hitLightUntil: 0,
     rockActive: false,
     rockPos: new THREE.Vector3(),
     rockVel: new THREE.Vector3(),
+    // Golem debuffs applied to the dragon
+    chilledUntil: 0,
+    rootedUntil: 0,
+    // Dragon debuffs applied to the golem
+    poisonTicksLeft: 0,
+    nextPoisonTick: 0,
+    specialFxUntil: 0,
   });
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -93,22 +105,33 @@ export function BattleScene() {
     };
   }, []);
 
-  // Reset the battle when the user hits "Restart"
+  // Reset the battle when the user hits "Restart" or swaps a combatant
   useEffect(() => {
     sim.current = {
       dragonHP: DRAGON.maxHP,
-      enemyHP: ENEMY.maxHP,
+      enemyHP: golem.maxHP,
       nextDragonAttack: 0,
       nextEnemyAttack: 0,
       nextRockThrow: 0,
+      nextSpecial: 0,
       over: false,
       hitLightUntil: 0,
       rockActive: false,
       rockPos: new THREE.Vector3(),
       rockVel: new THREE.Vector3(),
+      chilledUntil: 0,
+      rootedUntil: 0,
+      poisonTicksLeft: 0,
+      nextPoisonTick: 0,
+      specialFxUntil: 0,
     };
     dragonAnim.current = { fireUntil: 0, dead: false, bank: 0, pitch: 0, flapSpeed: 7 };
-    enemyAnim.current = { attackUntil: 0, dead: false };
+    enemyAnim.current = {
+      attackUntil: 0,
+      dead: false,
+      frozenUntil: 0,
+      poisonedUntil: 0,
+    };
     keys.current = {};
     if (dragonGroup.current) {
       dragonGroup.current.position.copy(DRAGON_START);
@@ -120,7 +143,36 @@ export function BattleScene() {
     }
     prevDragonPos.current.copy(DRAGON_START);
     camReset.current = true;
-  }, [battleId]);
+  }, [battleId, golem.maxHP]);
+
+  function damageEnemy(amount: number, t: number, atPos: THREE.Vector3) {
+    const s = sim.current;
+    s.enemyHP = Math.max(0, s.enemyHP - amount);
+    s.hitLightUntil = t + 0.25;
+    if (hitLight.current) hitLight.current.position.copy(atPos).setY(2);
+    battleStore.patch({ enemyHP: s.enemyHP });
+    if (s.enemyHP <= 0) {
+      enemyAnim.current.dead = true;
+      s.over = true;
+      battleStore.addLog(`${golem.name} the ${golem.title} ${golem.defeatText}!`);
+      battleStore.patch({ winner: "dragon" });
+    }
+  }
+
+  function damageDragon(amount: number, label: string) {
+    const s = sim.current;
+    s.dragonHP = Math.max(0, s.dragonHP - amount);
+    battleStore.addLog(
+      `${label} ${species.name} took ${amount} damage! (HP: ${s.dragonHP})`,
+    );
+    battleStore.patch({ dragonHP: s.dragonHP });
+    if (s.dragonHP <= 0) {
+      dragonAnim.current.dead = true;
+      s.over = true;
+      battleStore.addLog(`${species.name} has been defeated!`);
+      battleStore.patch({ winner: "enemy" });
+    }
+  }
 
   useFrame(({ clock, camera }, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
@@ -153,9 +205,21 @@ export function BattleScene() {
       hitLight.current.intensity = t < s.hitLightUntil ? 25 : 0;
     }
 
+    // ---------- Venom Nova damage-over-time ----------
+    if (s.poisonTicksLeft > 0 && !s.over && t >= s.nextPoisonTick) {
+      s.nextPoisonTick = t + 1;
+      s.poisonTicksLeft -= 1;
+      battleStore.addLog(`Venom burns ${golem.name} for 6 damage!`);
+      damageEnemy(6, t, enemy.position);
+    }
+
     // ---------- Player-controlled dragon (always-forward flight) ----------
     if (!s.over && s.dragonHP > 0) {
       const k = keys.current;
+      const chilled = t < s.chilledUntil;
+      const rooted = t < s.rootedUntil;
+      const speedMul = rooted ? 0 : chilled ? 0.5 : 1;
+
       const pitch = (k["KeyW"] ? 1 : 0) - (k["KeyS"] ? 1 : 0);
       const yaw = (k["KeyA"] ? 1 : 0) - (k["KeyD"] ? 1 : 0);
       const roll = (k["KeyQ"] ? 1 : 0) - (k["KeyE"] ? 1 : 0);
@@ -165,7 +229,7 @@ export function BattleScene() {
       dragon.rotateY(yaw * DRAGON.yawSpeed * delta);
       dragon.rotateZ(roll * DRAGON.rollSpeed * delta);
       // ...then always move forward (like a bird in flight)
-      dragon.translateZ(DRAGON.forwardSpeed * delta);
+      dragon.translateZ(DRAGON.forwardSpeed * speedMul * delta);
 
       dragon.position.y = THREE.MathUtils.clamp(
         dragon.position.y,
@@ -196,23 +260,43 @@ export function BattleScene() {
         dragon.getWorldDirection(tmpDir);
         tmpVec.copy(enemy.position).sub(dragon.position).normalize();
         if (dist < DRAGON.attackRange && tmpDir.dot(tmpVec) > 0.35) {
-          s.enemyHP = Math.max(0, s.enemyHP - DRAGON.attackDamage);
-          s.hitLightUntil = t + 0.25;
-          if (hitLight.current) {
-            hitLight.current.position.copy(enemy.position).setY(2);
-          }
           battleStore.addLog(
             `${species.name} ${species.breathVerb}! Dealt ${DRAGON.attackDamage} damage.`,
           );
-          battleStore.patch({ enemyHP: s.enemyHP });
-          if (s.enemyHP <= 0) {
-            enemyAnim.current.dead = true;
-            s.over = true;
-            battleStore.addLog("The Iron Golem crumbles to rubble!");
-            battleStore.patch({ winner: "dragon" });
-          }
+          damageEnemy(DRAGON.attackDamage, t, enemy.position);
         } else {
           battleStore.addLog("Breath attack misses — get closer and aim!");
+        }
+      }
+
+      // ---------- Signature ability (R key) ----------
+      if (k["KeyR"] && t >= s.nextSpecial && s.enemyHP > 0) {
+        const ab = species.ability;
+        const dist = dragon.position.distanceTo(enemy.position);
+        const inRange = ab.kind === "void" || dist < DRAGON.specialRange;
+        if (!inRange) {
+          battleStore.addLog(`${ab.name} fizzles — the golem is too far away!`);
+          s.nextSpecial = t + 1;
+        } else {
+          s.nextSpecial = t + ab.cooldown;
+          s.specialFxUntil = t + 0.7;
+          dragonAnim.current.fireUntil = t + 0.8;
+          battleStore.patch({
+            specialCooldownEnd: Date.now() + ab.cooldown * 1000,
+          });
+          battleStore.addLog(`${species.name} unleashes ${ab.name}!`);
+
+          if (ab.kind === "glacial") {
+            enemyAnim.current.frozenUntil = t + 3;
+            battleStore.addLog(`${golem.name} is frozen solid for 3 seconds!`);
+          }
+          if (ab.kind === "venom") {
+            enemyAnim.current.poisonedUntil = t + 6;
+            s.poisonTicksLeft = 6;
+            s.nextPoisonTick = t + 1;
+            battleStore.addLog(`${golem.name} is wracked with venom!`);
+          }
+          damageEnemy(ab.damage, t, enemy.position);
         }
       }
     }
@@ -223,7 +307,8 @@ export function BattleScene() {
     }
 
     // ---------- Enemy AI ----------
-    if (!s.over && s.enemyHP > 0 && s.dragonHP > 0) {
+    const frozen = t < enemyAnim.current.frozenUntil;
+    if (!s.over && s.enemyHP > 0 && s.dragonHP > 0 && !frozen) {
       const dist = dragon.position.distanceTo(enemy.position);
       const airborne = dragon.position.y > 3;
 
@@ -239,25 +324,15 @@ export function BattleScene() {
 
       if (!airborne) {
         if (dist > ENEMY.attackRange) {
-          enemy.translateZ(ENEMY.moveSpeed * delta);
+          enemy.translateZ(golem.moveSpeed * delta);
         } else if (t >= s.nextEnemyAttack) {
-          s.dragonHP = Math.max(0, s.dragonHP - ENEMY.attackDamage);
           s.nextEnemyAttack = t + ENEMY.timeBetweenAttacks;
           enemyAnim.current.attackUntil = t + 0.5;
-          battleStore.addLog(
-            `Golem smashes! ${species.name} took ${ENEMY.attackDamage} damage! (HP: ${s.dragonHP})`,
-          );
-          battleStore.patch({ dragonHP: s.dragonHP });
-          if (s.dragonHP <= 0) {
-            dragonAnim.current.dead = true;
-            s.over = true;
-            battleStore.addLog(`${species.name} has been defeated!`);
-            battleStore.patch({ winner: "enemy" });
-          }
+          damageDragon(golem.attackDamage, `${golem.name} smashes!`);
         }
       } else {
-        // Dragon is flying — golem moves underneath and hurls boulders
-        if (groundDist > 2) enemy.translateZ(ENEMY.moveSpeed * delta);
+        // Dragon is flying — golem moves underneath and uses its ranged ability
+        if (groundDist > 2) enemy.translateZ(golem.moveSpeed * delta);
         if (t >= s.nextRockThrow && !s.rockActive) {
           s.nextRockThrow = t + ENEMY.rockCooldown;
           s.rockActive = true;
@@ -268,12 +343,12 @@ export function BattleScene() {
             .sub(s.rockPos)
             .normalize()
             .multiplyScalar(14);
-          battleStore.addLog("Golem hurls a boulder at the dragon!");
+          battleStore.addLog(`${golem.name} ${golem.rockVerb}!`);
         }
       }
     }
 
-    // ---------- Boulder projectile ----------
+    // ---------- Golem projectile (boulder / ice shard / thorn vine) ----------
     if (s.rockActive) {
       s.rockPos.addScaledVector(s.rockVel, delta);
       if (rockMesh.current) {
@@ -285,17 +360,19 @@ export function BattleScene() {
       tmpVec.copy(dragon.position).setY(dragon.position.y + 1);
       if (s.rockPos.distanceTo(tmpVec) < 1.4 && s.dragonHP > 0) {
         s.rockActive = false;
-        s.dragonHP = Math.max(0, s.dragonHP - ENEMY.rockDamage);
-        battleStore.addLog(
-          `Boulder hits! ${species.name} took ${ENEMY.rockDamage} damage! (HP: ${s.dragonHP})`,
-        );
-        battleStore.patch({ dragonHP: s.dragonHP });
-        if (s.dragonHP <= 0) {
-          dragonAnim.current.dead = true;
-          s.over = true;
-          battleStore.addLog(`${species.name} has been defeated!`);
-          battleStore.patch({ winner: "enemy" });
+        // Golem signature effect on hit
+        if (golem.ability.kind === "chill") {
+          s.chilledUntil = t + 3;
+          battleStore.addLog(
+            `${golem.ability.name}! ${species.name} is chilled — half speed for 3s.`,
+          );
+        } else if (golem.ability.kind === "entangle") {
+          s.rootedUntil = t + 2.5;
+          battleStore.addLog(
+            `${golem.ability.name}! ${species.name} is rooted for 2.5s.`,
+          );
         }
+        damageDragon(golem.rockDamage, `${golem.rockName} hits!`);
       } else if (s.rockPos.y < 0 || s.rockPos.length() > 60) {
         s.rockActive = false;
       }
@@ -353,13 +430,13 @@ export function BattleScene() {
         <DragonModel anim={dragonAnim} species={species} />
       </group>
       <group ref={enemyGroup} position={ENEMY_START} rotation={[0, -Math.PI / 2, 0]}>
-        <EnemyModel anim={enemyAnim} />
+        <EnemyModel anim={enemyAnim} golem={golem} />
       </group>
 
-      {/* Golem boulder */}
+      {/* Golem projectile */}
       <mesh ref={rockMesh} visible={false} castShadow>
         <dodecahedronGeometry args={[0.4, 0]} />
-        <meshStandardMaterial color="#57534e" roughness={1} />
+        <meshStandardMaterial color={golem.colors.rock} roughness={1} />
       </mesh>
 
       <OrbitControls
