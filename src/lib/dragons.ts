@@ -19,6 +19,15 @@ export type DragonSpecies = {
   };
   /** Breath particle gradient (HSL) */
   particle: { hueMin: number; hueMax: number };
+  /** Signature ability, named after the dragon's element (R key) */
+  ability: {
+    name: string;
+    desc: string;
+    kind: "inferno" | "glacial" | "venom" | "void";
+    damage: number;
+    /** Seconds before it can be used again */
+    cooldown: number;
+  };
   /** Tailwind gradient classes for the HUD health bar */
   hudGradient: string;
   /** Swatch color for the dragon selector */
@@ -43,6 +52,13 @@ export const DRAGONS: DragonSpecies[] = [
       breathLight: "#ff7b1c",
     },
     particle: { hueMin: 0, hueMax: 0.11 },
+    ability: {
+      name: "Inferno Nova",
+      desc: "Emberfang erupts in a ring of fire — 45 dmg in melee range",
+      kind: "inferno",
+      damage: 45,
+      cooldown: 9,
+    },
     hudGradient: "bg-gradient-to-r from-red-700 to-orange-500",
     swatch: "#e2571b",
   },
@@ -63,6 +79,13 @@ export const DRAGONS: DragonSpecies[] = [
       breathLight: "#5fd4ff",
     },
     particle: { hueMin: 0.52, hueMax: 0.58 },
+    ability: {
+      name: "Glacial Prison",
+      desc: "Frostmaw freezes the golem solid for 3s — 22 dmg",
+      kind: "glacial",
+      damage: 22,
+      cooldown: 10,
+    },
     hudGradient: "bg-gradient-to-r from-sky-600 to-cyan-300",
     swatch: "#4fb3e8",
   },
@@ -83,6 +106,13 @@ export const DRAGONS: DragonSpecies[] = [
       breathLight: "#4ade80",
     },
     particle: { hueMin: 0.3, hueMax: 0.38 },
+    ability: {
+      name: "Venom Nova",
+      desc: "Verdanth poisons the golem — 6 dmg per second for 6s",
+      kind: "venom",
+      damage: 12,
+      cooldown: 11,
+    },
     hudGradient: "bg-gradient-to-r from-emerald-700 to-lime-400",
     swatch: "#2fae5f",
   },
@@ -103,6 +133,13 @@ export const DRAGONS: DragonSpecies[] = [
       breathLight: "#a855f7",
     },
     particle: { hueMin: 0.72, hueMax: 0.8 },
+    ability: {
+      name: "Void Rift",
+      desc: "Nyxarion tears a rift — 35 dmg at any range",
+      kind: "void",
+      damage: 35,
+      cooldown: 10,
+    },
     hudGradient: "bg-gradient-to-r from-purple-800 to-fuchsia-400",
     swatch: "#8b3dff",
   },
