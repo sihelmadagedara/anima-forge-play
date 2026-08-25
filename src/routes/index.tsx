@@ -61,6 +61,8 @@ function HPBar({
 function Index() {
   const battle = useBattleStore();
   const species = getDragon(battle.speciesId);
+  const golem = getGolem(battle.golemId);
+
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#0b0e1a] font-sans">
