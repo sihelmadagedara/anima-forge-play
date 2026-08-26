@@ -1,40 +1,55 @@
 import { useSyncExternalStore } from "react";
-import { getGolem } from "./golems";
+import { buildCombatants } from "./units";
 
 export type BattleLogEntry = { id: number; text: string };
+
+export type EnemyState = {
+  key: string;
+  name: string;
+  title: string;
+  kind: "golem" | "beast";
+  hp: number;
+  maxHP: number;
+  hudGradient: string;
+  swatch: string;
+};
 
 export type BattleSnapshot = {
   dragonHP: number;
   dragonMaxHP: number;
-  enemyHP: number;
-  enemyMaxHP: number;
+  enemies: EnemyState[];
   log: BattleLogEntry[];
   winner: "dragon" | "enemy" | null;
   battleId: number;
   speciesId: string;
-  golemId: string;
-  /** Date.now() timestamp when the dragon's special ability is ready again */
-  specialCooldownEnd: number;
 };
 
-const defaultGolem = getGolem("iron");
+function freshEnemies(): EnemyState[] {
+  return buildCombatants().map((c) => ({
+    key: c.key,
+    name: c.name,
+    title: c.title,
+    kind: c.kind,
+    hp: c.maxHP,
+    maxHP: c.maxHP,
+    hudGradient: c.hudGradient,
+    swatch: c.swatch,
+  }));
+}
 
 const initial: BattleSnapshot = {
   dragonHP: 200,
   dragonMaxHP: 200,
-  enemyHP: defaultGolem.maxHP,
-  enemyMaxHP: defaultGolem.maxHP,
+  enemies: freshEnemies(),
   log: [
     {
       id: 0,
-      text: `A wild ${defaultGolem.name} the ${defaultGolem.title} appears!`,
+      text: "Golems and wild beasts close in across the mountain valley!",
     },
   ],
   winner: null,
   battleId: 0,
   speciesId: "fire",
-  golemId: "iron",
-  specialCooldownEnd: 0,
 };
 
 let state: BattleSnapshot = initial;
@@ -64,46 +79,29 @@ export const battleStore = {
     state = { ...state, log: [...state.log.slice(-5), entry] };
     emit();
   },
+  setEnemyHP(key: string, hp: number) {
+    state = {
+      ...state,
+      enemies: state.enemies.map((e) => (e.key === key ? { ...e, hp } : e)),
+    };
+    emit();
+  },
   restart() {
-    const golem = getGolem(state.golemId);
     state = {
       ...initial,
       speciesId: state.speciesId,
-      golemId: state.golemId,
-      enemyHP: golem.maxHP,
-      enemyMaxHP: golem.maxHP,
-      log: [{ id: ++logId, text: "A new battle begins!" }],
+      enemies: freshEnemies(),
+      log: [{ id: ++logId, text: "A new hunt begins in the valley!" }],
       battleId: state.battleId + 1,
     };
     emit();
   },
   selectDragon(speciesId: string, dragonName: string) {
-    const golem = getGolem(state.golemId);
     state = {
       ...initial,
       speciesId,
-      golemId: state.golemId,
-      enemyHP: golem.maxHP,
-      enemyMaxHP: golem.maxHP,
+      enemies: freshEnemies(),
       log: [{ id: ++logId, text: `${dragonName} takes to the skies!` }],
-      battleId: state.battleId + 1,
-    };
-    emit();
-  },
-  selectGolem(golemId: string) {
-    const golem = getGolem(golemId);
-    state = {
-      ...initial,
-      speciesId: state.speciesId,
-      golemId,
-      enemyHP: golem.maxHP,
-      enemyMaxHP: golem.maxHP,
-      log: [
-        {
-          id: ++logId,
-          text: `A wild ${golem.name} the ${golem.title} appears!`,
-        },
-      ],
       battleId: state.battleId + 1,
     };
     emit();
