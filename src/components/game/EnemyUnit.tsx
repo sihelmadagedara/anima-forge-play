@@ -15,6 +15,7 @@ export type UnitRuntime = {
   /** Crowd-control applied by dragon abilities (clock time) */
   frozenUntil: number;
   poisonedUntil: number;
+  nextPoisonTick: number;
 };
 
 export type UnitApi = {
@@ -78,6 +79,7 @@ export function EnemyUnit({
       dead: false,
       frozenUntil: 0,
       poisonedUntil: 0,
+      nextPoisonTick: 0,
       takeDamage(amount, t) {
         if (unit.dead) return false;
         unit.hp = Math.max(0, unit.hp - amount);

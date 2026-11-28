@@ -3,7 +3,6 @@ import { Canvas } from "@react-three/fiber";
 import { BattleScene } from "@/components/game/BattleScene";
 import { battleStore, useBattleStore } from "@/lib/battle-store";
 import { DRAGONS, getDragon } from "@/lib/dragons";
-import { GOLEMS, getGolem } from "@/lib/golems";
 import gameLogo from "@/assets/game-logo.png.asset.json";
 
 export const Route = createFileRoute("/")({
@@ -61,7 +60,6 @@ function HPBar({
 function Index() {
   const battle = useBattleStore();
   const species = getDragon(battle.speciesId);
-  const golem = getGolem(battle.golemId);
 
 
   return (
@@ -95,12 +93,17 @@ function Index() {
               max={battle.dragonMaxHP}
               color={species.hudGradient}
             />
-            <HPBar
-              name={`${golem.name} (${golem.title})`}
-              hp={battle.enemyHP}
-              max={battle.enemyMaxHP}
-              color={golem.hudGradient}
-            />
+            <div className="grid max-h-40 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+              {battle.enemies.map((enemy) => (
+                <HPBar
+                  key={enemy.key}
+                  name={enemy.name}
+                  hp={enemy.hp}
+                  max={enemy.maxHP}
+                  color={enemy.hudGradient}
+                />
+              ))}
+            </div>
           </div>
 
           {/* Dragon selector */}
@@ -131,34 +134,6 @@ function Index() {
             })}
           </div>
 
-          {/* Golem selector */}
-          <div className="pointer-events-auto mt-2 flex justify-center gap-2">
-            {GOLEMS.map((g) => {
-              const active = g.id === battle.golemId;
-              return (
-                <button
-                  key={g.id}
-                  onClick={() => battleStore.selectGolem(g.id)}
-                  title={`${g.ability.name} — ${g.ability.desc}`}
-                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold backdrop-blur-sm transition-all hover:scale-105 active:scale-95 ${
-                    active
-                      ? "border-white/50 bg-black/70 text-white shadow-[0_0_14px_rgba(180,220,255,0.25)]"
-                      : "border-white/10 bg-black/45 text-white/55 hover:text-white/90"
-                  }`}
-                >
-                  <span
-                    className="inline-block h-2.5 w-2.5 rounded-sm"
-                    style={{
-                      backgroundColor: g.swatch,
-                      boxShadow: active ? `0 0 8px ${g.swatch}` : undefined,
-                    }}
-                  />
-                  {g.title}
-                </button>
-              );
-            })}
-          </div>
-
           {/* Signature abilities */}
           <div className="mt-2 flex justify-center gap-2">
             <div className="rounded-lg border border-amber-200/25 bg-black/55 px-3 py-1.5 text-[10px] backdrop-blur-sm">
@@ -168,12 +143,6 @@ function Index() {
               <span className="ml-1.5 text-amber-50/60">
                 {species.ability.desc}
               </span>
-            </div>
-            <div className="rounded-lg border border-white/15 bg-black/55 px-3 py-1.5 text-[10px] backdrop-blur-sm">
-              <span className="font-bold text-sky-200/90">
-                {golem.ability.name}
-              </span>
-              <span className="ml-1.5 text-white/55">{golem.ability.desc}</span>
             </div>
           </div>
         </div>
